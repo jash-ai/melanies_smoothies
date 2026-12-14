@@ -1,0 +1,126 @@
+# Import python packages
+import streamlit as st
+from snowflake.snowpark.context import get_active_session
+from snowflake.snowpark.functions import col
+
+# --------------------------------------------------
+# APP TITLE
+# --------------------------------------------------
+
+st.title(":cup_with_straw: Customize Your Smoothie! :cup_with_straw:")
+
+st.write(
+    """Choose the fruits you want in your custom Smoothie!"""
+)
+
+# --------------------------------------------------
+# NAME ON SMOOTHIE
+# --------------------------------------------------
+
+name_on_order = st.text_input(
+    'Name on Smoothie:'
+)
+
+st.write(
+    'The name on your Smoothie will be:',
+    name_on_order
+)
+
+# --------------------------------------------------
+# GET ACTIVE SNOWFLAKE SESSION
+# --------------------------------------------------
+
+session = get_active_session()
+
+# --------------------------------------------------
+# RETRIEVE FRUIT OPTIONS FROM SNOWFLAKE
+# --------------------------------------------------
+
+my_dataframe = session.table(
+    "SMOOTHIES.PUBLIC.FRUIT_OPTIONS"
+).select(
+    col("FRUIT_NAME")
+)
+
+# Convert Snowflake dataframe into a Python list
+fruit_options = my_dataframe.to_pandas()["FRUIT_NAME"].tolist()
+
+# --------------------------------------------------
+# ALLOW USERS TO SELECT UP TO 5 INGREDIENTS
+# --------------------------------------------------
+
+ingredients_list = st.multiselect(
+    'Choose up to 5 ingredients:',
+    fruit_options,
+    max_selections=5
+)
+
+# --------------------------------------------------
+# PROCESS SELECTED INGREDIENTS
+# --------------------------------------------------
+
+if ingredients_list:
+
+    # Convert selected fruits into a string
+    ingredients_string = ''
+
+    # Loop through selected fruits
+    for fruit_chosen in ingredients_list:
+        ingredients_string += fruit_chosen + ' '
+
+    # --------------------------------------------------
+    # SQL INSERT STATEMENT
+    # --------------------------------------------------
+
+    my_insert_stmt = """
+        INSERT INTO SMOOTHIES.PUBLIC.ORDERS
+        (INGREDIENTS, NAME_ON_ORDER)
+        VALUES (?, ?)
+    """
+
+    # --------------------------------------------------
+    # SUBMIT ORDER BUTTON
+    # --------------------------------------------------
+
+    time_to_insert = st.button(
+        'Submit Order'
+    )
+
+    # --------------------------------------------------
+    # EXECUTE INSERT WHEN BUTTON IS CLICKED
+    # --------------------------------------------------
+
+    if time_to_insert:
+
+        # Validate customer name
+        if not name_on_order.strip():
+
+            st.warning(
+                'Please enter a name for your smoothie.'
+            )
+
+        else:
+
+            try:
+
+                # Insert smoothie order into Snowflake
+                session.sql(
+                    my_insert_stmt,
+                    params=[
+                        ingredients_string.strip(),
+                        name_on_order.strip()
+                    ]
+                ).collect()
+
+                # Display success message
+                st.success(
+                    f'Your Smoothie is ordered, {name_on_order}!',
+                    icon="✅"
+                )
+
+            except Exception as e:
+
+                # Display error message
+                st.error(
+                    f'Error submitting order: {e}'
+                )
