@@ -43,11 +43,18 @@ session = cnx.session()
 my_dataframe = session.table(
     "SMOOTHIES.PUBLIC.FRUIT_OPTIONS"
 ).select(
-    col("FRUIT_NAME")
+    col("FRUIT_NAME"),
+    col("SEARCH_ON")
 )
 
+fruit_df = my_dataframe.to_pandas()
+fruit_options = fruit_df["FRUIT_NAME"].tolist()
+fruit_search_mapping = dict(zip(fruit_df["FRUIT_NAME"], fruit_df["SEARCH_ON"]))
+st.dataframe(data=my_dataframe, use_container_width=True)
+st.stop()    
+
 # Convert Snowflake dataframe into a Python list
-fruit_options = my_dataframe.to_pandas()["FRUIT_NAME"].tolist()
+##fruit_options = my_dataframe.to_pandas()["FRUIT_NAME"].tolist()
 
 # --------------------------------------------------
 # ALLOW USERS TO SELECT UP TO 5 INGREDIENTS
