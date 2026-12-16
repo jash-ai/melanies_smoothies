@@ -54,6 +54,11 @@ fruit_search_mapping = dict(zip(fruit_df["FRUIT_NAME"], fruit_df["SEARCH_ON"]))
 st.dataframe(data=my_dataframe, use_container_width=True)
 st.stop()    
 
+# Convert Snowpark DataFrame to Pandas DataFrame
+pd_df = my_dataframe.to_pandas()
+st.dataframe(data=pd_df, use_container_width=True)
+st.stop()
+
 # Convert Snowflake dataframe into a Python list
 ##fruit_options = my_dataframe.to_pandas()["FRUIT_NAME"].tolist()
 
