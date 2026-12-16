@@ -4,7 +4,8 @@ from snowflake.snowpark.functions import col
 import requests  
 smoothiefroot_response = requests.get("https://my.smoothiefroot.com/api/fruit/watermelon")
 st.text(smoothiefroot_response)
-st.write("API response status:", smoothiefroot_response.status_code)
+st.text(smoothiefroot_response.json())
+## st.write("API response status:", smoothiefroot_response.status_code)
 # --------------------------------------------------
 # APP TITLE
 # --------------------------------------------------
