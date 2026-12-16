@@ -2,10 +2,10 @@
 import streamlit as st
 from snowflake.snowpark.functions import col
 import requests  
-smoothiefroot_response = requests.get("https://my.smoothiefroot.com/api/fruit/watermelon")
+
 st.text(smoothiefroot_response)
-# st.text(smoothiefroot_response.json())
-sf_df = st.dataframe(data=smoothiefroot_response.json(), use_container_width=True)
+
+
 ## st.write("API response status:", smoothiefroot_response.status_code)
 # --------------------------------------------------
 # APP TITLE
@@ -71,7 +71,8 @@ if ingredients_list:
     # Loop through selected fruits
     for fruit_chosen in ingredients_list:
         ingredients_string += fruit_chosen + ' '
-
+        smoothiefroot_response = requests.get("https://my.smoothiefroot.com/api/fruit/watermelon")
+        sf_df = st.dataframe(data=smoothiefroot_response.json(), use_container_width=True)
     # --------------------------------------------------
     # SQL INSERT STATEMENT
     # --------------------------------------------------
