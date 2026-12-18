@@ -1,73 +1,59 @@
-# Import python packages
+# Import Python packages
 import streamlit as st
-from snowflake.snowpark.functions import col
-import requests  
+import requests
 import pandas as pd
 
-#st.text(smoothiefroot_response)
-
-
-## st.write("API response status:", smoothiefroot_response.status_code)
 # --------------------------------------------------
 # APP TITLE
 # --------------------------------------------------
 
 st.title(":cup_with_straw: Customize Your Smoothie! :cup_with_straw:")
 
-st.write(
-    """Choose the fruits you want in your custom Smoothie!"""
-)
+st.write("Choose the fruits you want in your custom Smoothie!")
 
 # --------------------------------------------------
 # NAME ON SMOOTHIE
 # --------------------------------------------------
 
-name_on_order = st.text_input(
-    'Name on Smoothie:'
-)
+name_on_order = st.text_input("Name on Smoothie:")
 
 st.write(
-    'The name on your Smoothie will be:',
+    "The name on your Smoothie will be:",
     name_on_order
 )
 
 # --------------------------------------------------
-# GET ACTIVE SNOWFLAKE SESSION
+# CONNECT TO SNOWFLAKE
 # --------------------------------------------------
-cnx=st.connection("snowflake")
+
+cnx = st.connection("snowflake")
 session = cnx.session()
 
 # --------------------------------------------------
-# RETRIEVE FRUIT OPTIONS FROM SNOWFLAKE
+# RETRIEVE FRUIT OPTIONS
 # --------------------------------------------------
 
-my_dataframe = session.table(
-    "SMOOTHIES.PUBLIC.FRUIT_OPTIONS"
-).select(
-    col("FRUIT_NAME"),
-    col("SEARCH_ON")
-)
+try:
+    my_dataframe = session.sql("""
+        SELECT FRUIT_NAME, SEARCH_ON
+        FROM SMOOTHIES.PUBLIC.FRUIT_OPTIONS
+        ORDER BY FRUIT_NAME
+    """)
 
-fruit_df = my_dataframe.to_pandas()
-fruit_options = fruit_df["FRUIT_NAME"].tolist()
-fruit_search_mapping = dict(zip(fruit_df["FRUIT_NAME"], fruit_df["SEARCH_ON"]))
-st.dataframe(data=my_dataframe, use_container_width=True)
-st.stop()    
+    pd_df = my_dataframe.to_pandas()
 
-# Convert Snowpark DataFrame to Pandas DataFrame
-pd_df = my_dataframe.to_pandas()
-st.dataframe(data=pd_df, use_container_width=True)
-st.stop()
+    fruit_options = pd_df["FRUIT_NAME"].tolist()
 
-# Convert Snowflake dataframe into a Python list
-##fruit_options = my_dataframe.to_pandas()["FRUIT_NAME"].tolist()
+except Exception as e:
+    st.error(f"Error retrieving fruit options: {e}")
+    st.stop()
 
 # --------------------------------------------------
-# ALLOW USERS TO SELECT UP TO 5 INGREDIENTS
+# SELECT INGREDIENTS
 # --------------------------------------------------
 
 ingredients_list = st.multiselect(
-    'Choose up to 5 ingredients:',
+    "Choose up to 5 ingredients:",
     fruit_options,
     max_selections=5
 )
@@ -78,19 +64,67 @@ ingredients_list = st.multiselect(
 
 if ingredients_list:
 
-    # Convert selected fruits into a string
-    ingredients_string = ''
+    ingredients_string = ""
 
-    # Loop through selected fruits
     for fruit_chosen in ingredients_list:
-        ingredients_string += fruit_chosen + ' '
-        search_on=pd_df.loc[pd_df['FRUIT_NAME'] == fruit_chosen, 'SEARCH_ON'].iloc[0]
-        st.write('The search value for ', fruit_chosen,' is ', search_on, '.')
-        
-        st.subheader(fruit_chosen + ' Nutrition Information')
-        #smoothiefroot_response = requests.get("https://my.smoothiefroot.com/api/fruit/watermelon")
-        smoothiefroot_response = requests.get("https://my.smoothiefroot.com/api/fruit/"+ fruit_chosen)
-        sf_df = st.dataframe(data=smoothiefroot_response.json(), use_container_width=True)
+
+        ingredients_string += fruit_chosen + " "
+
+        # Find corresponding SEARCH_ON value
+        search_on = pd_df.loc[
+            pd_df["FRUIT_NAME"] == fruit_chosen,
+            "SEARCH_ON"
+        ].iloc[0]
+
+        st.write(
+            "The search value for",
+            fruit_chosen,
+            "is",
+            search_on,
+            "."
+        )
+
+        # ------------------------------------------
+        # NUTRITION INFORMATION
+        # ------------------------------------------
+
+        st.subheader(
+            fruit_chosen + " Nutrition Information"
+        )
+
+        try:
+            # Call nutrition API using SEARCH_ON
+            api_url = (
+                "https://my.smoothiefroot.com/api/fruit/"
+                + str(search_on)
+            )
+
+            smoothiefroot_response = requests.get(
+                api_url,
+                timeout=15
+            )
+
+            smoothiefroot_response.raise_for_status()
+
+            nutrition_data = smoothiefroot_response.json()
+
+            # Display nutrition information
+            st.dataframe(
+                pd.DataFrame([nutrition_data]),
+                use_container_width=True
+            )
+
+        except requests.exceptions.RequestException as e:
+            st.error(
+                f"Unable to retrieve nutrition information "
+                f"for {fruit_chosen}: {e}"
+            )
+
+        except ValueError:
+            st.warning(
+                f"Invalid nutrition API response for {fruit_chosen}."
+            )
+
     # --------------------------------------------------
     # SQL INSERT STATEMENT
     # --------------------------------------------------
@@ -105,28 +139,23 @@ if ingredients_list:
     # SUBMIT ORDER BUTTON
     # --------------------------------------------------
 
-    time_to_insert = st.button(
-        'Submit Order'
-    )
+    time_to_insert = st.button("Submit Order")
 
     # --------------------------------------------------
-    # EXECUTE INSERT WHEN BUTTON IS CLICKED
+    # EXECUTE INSERT
     # --------------------------------------------------
 
     if time_to_insert:
 
-        # Validate customer name
         if not name_on_order.strip():
 
             st.warning(
-                'Please enter a name for your smoothie.'
+                "Please enter a name for your smoothie."
             )
 
         else:
 
             try:
-
-                # Insert smoothie order into Snowflake
                 session.sql(
                     my_insert_stmt,
                     params=[
@@ -135,15 +164,13 @@ if ingredients_list:
                     ]
                 ).collect()
 
-                # Display success message
                 st.success(
-                    f'Your Smoothie is ordered, {name_on_order}!',
+                    f"Your Smoothie is ordered, {name_on_order}!",
                     icon="✅"
                 )
 
             except Exception as e:
 
-                # Display error message
                 st.error(
-                    f'Error submitting order: {e}'
+                    f"Error submitting order: {e}"
                 )
