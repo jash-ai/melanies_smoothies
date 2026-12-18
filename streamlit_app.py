@@ -159,7 +159,7 @@ if ingredients_list:
                 session.sql(
                     my_insert_stmt,
                     params=[
-                        ingredients_string.strip(),
+                        ingredients_string,
                         name_on_order.strip()
                     ]
                 ).collect()
